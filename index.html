@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Smart Quilt Home — IoT Simulation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Space Grotesk',sans-serif;background:#f4f2ec;color:#1c1c1c}
+canvas{display:block}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(20,18,12,.20) 100%)}
+.ui{position:fixed;z-index:10}
+#title{top:18px;left:22px;pointer-events:none}
+#title h1{font-size:17px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#26221a}
+#title p{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#7a7365;margin-top:3px;letter-spacing:.04em}
+#hud{top:18px;right:22px;background:rgba(16,18,22,.85);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:12px 14px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#c8c4b8;min-width:176px;backdrop-filter:blur(6px)}
+#hud .row{display:flex;justify-content:space-between;gap:14px;padding:2.5px 0}
+#hud .row span:first-child{color:#8b877b}
+#hud .row b{font-weight:700;color:#f4f1e8}
+#hud .row b.on{color:#ffc861}
+#controls{bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:7px;flex-wrap:wrap;justify-content:center;background:rgba(14,16,20,.88);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:9px;backdrop-filter:blur(8px);max-width:min(96vw,920px)}
+.btn{appearance:none;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.045);color:#ded9cc;font:600 11px 'Space Grotesk',sans-serif;letter-spacing:.07em;text-transform:uppercase;padding:9px 13px;border-radius:9px;cursor:pointer;transition:all .18s ease;white-space:nowrap}
+.btn:hover{border-color:rgba(255,200,97,.65);color:#ffd694}
+.btn.active{background:#2c2113;border-color:#ffb454;color:#ffca66}
+.btn.danger{border-color:rgba(255,110,90,.4)}
+.btn.danger:hover{border-color:#ff6e5a;color:#ff8d7c}
+#hint{bottom:76px;left:22px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#8d8676;pointer-events:none}
+#legend{bottom:76px;right:22px;display:flex;gap:10px;opacity:0;transition:opacity .3s;pointer-events:none}
+#legend.show{opacity:1}
+#legend .chip{display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#4d4739;background:rgba(255,255,255,.8);border:1px solid rgba(0,0,0,.08);border-radius:8px;padding:5px 9px}
+.dot{width:9px;height:9px;border-radius:50%}
+#panel{top:160px;right:22px;width:266px;background:rgba(15,17,22,.93);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px;color:#e8e4d8;transform:translateX(20px);opacity:0;pointer-events:none;transition:all .25s ease;backdrop-filter:blur(8px)}
+#panel.show{transform:none;opacity:1;pointer-events:auto}
+#pType{font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#ffca66;margin-bottom:6px}
+#pName{font-size:16px;font-weight:700;margin-bottom:8px}
+#pDesc{font-size:11.5px;line-height:1.5;color:#a8a294;margin-bottom:10px}
+#pStatus{font-family:'JetBrains Mono',monospace;font-size:11px;color:#7fe0ff;background:rgba(63,214,255,.07);border:1px solid rgba(63,214,255,.22);border-radius:8px;padding:8px 9px;margin-bottom:10px;line-height:1.55;white-space:pre-line}
+#pLinks li{font-family:'JetBrains Mono',monospace;font-size:10px;color:#9b9587;list-style:none;padding:2px 0}
+#pClose{position:absolute;top:6px;right:10px;background:none;border:none;color:#7d7869;font-size:18px;cursor:pointer;line-height:1}
+#toast{top:18px;left:50%;transform:translate(-50%,-80px);background:rgba(15,17,22,.94);border:1px solid rgba(255,200,97,.4);color:#ffe2ae;font:600 12px 'Space Grotesk',sans-serif;padding:10px 16px;border-radius:10px;transition:transform .35s ease;z-index:20;max-width:88vw;text-align:center}
+#toast.show{transform:translate(-50%,0)}
+@media(max-width:760px){#hud{display:none}#panel{top:auto;bottom:84px;right:12px;width:232px}#hint{display:none}#legend{bottom:auto;top:70px;right:12px}}
+</style>
+</head>
+<body>
+<div id="title" class="ui"><h1>Smart Quilt Home</h1><p>IoT ENERGY · CLIMATE · SECURITY SIMULATION</p></div>
+<div id="hud" class="ui">
+  <div class="row"><span>TEMP</span><b id="hTemp">26&deg;C</b></div>
+  <div class="row"><span>BATTERY</span><b id="hBat">76%</b></div>
+  <div class="row"><span>FAN</span><b id="hFan">OFF</b></div>
+  <div class="row"><span>RELAY</span><b id="hRelay">OFF</b></div>
+  <div class="row"><span>LIGHTS</span><b id="hLight">OFF</b></div>
+  <div class="row"><span>DOOR</span><b id="hDoor">CLOSED</b></div>
+</div>
+<div id="panel" class="ui">
+  <button id="pClose">&times;</button>
+  <div id="pType">COMPONENT</div>
+  <h3 id="pName">&mdash;</h3>
+  <p id="pDesc"></p>
+  <div id="pStatus">&mdash;</div>
+  <ul id="pLinks"></ul>
+</div>
+<div id="controls" class="ui">
+  <button class="btn" data-act="normal">Normal Mode</button>
+  <button class="btn" data-act="solar">Solar Charging</button>
+  <button class="btn" data-act="temp">High Temperature</button>
+  <button class="btn" data-act="night" id="btnNight">Night Mode</button>
+  <button class="btn" data-act="motion">Motion Detection</button>
+  <button class="btn" data-act="door">Smart Door</button>
+  <button class="btn" data-act="flow">Power Flow</button>
+  <button class="btn danger" data-act="reset">Reset</button>
+</div>
+<div id="hint" class="ui">DRAG TO ORBIT &middot; SCROLL TO ZOOM &middot; CLICK COMPONENTS FOR STATUS</div>
+<div id="legend" class="ui">
+  <div class="chip"><span class="dot" style="background:#ffb547"></span>POWER FLOW</div>
+  <div class="chip"><span class="dot" style="background:#3fd6ff"></span>SENSOR DATA</div>
+</div>
+<div id="toast" class="ui"></div>
+<div id="vignette"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ============================================================
+   SMART QUILT HOME — interactive functional IoT simulation
+   ============================================================ */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
+
+/* ---------- renderer / scene / camera ---------- */
+const scene=new THREE.Scene();
+const DAY_BG=new THREE.Color(0xf4f2ec), NIGHT_BG=new THREE.Color(0x0a1120);
+scene.background=DAY_BG.clone();
+const camera=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,0.1,300);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05;
+renderer.domElement.style.touchAction='none';
+document.body.appendChild(renderer.domElement);
+
+/* ---------- lights ---------- */
+const hemi=new THREE.HemisphereLight(0xe8f0fa,0xb8a98c,0.85); scene.add(hemi);
+const amb=new THREE.AmbientLight(0xffffff,0.25); scene.add(amb);
+const sun=new THREE.DirectionalLight(0xfff3e0,1.15);
+sun.position.set(14,20,12); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,far:80});
+sun.shadow.bias=-0.0005; sun.shadow.radius=3;
+scene.add(sun);
+
+const ground=new THREE.Mesh(new THREE.CircleGeometry(120,48),new THREE.MeshStandardMaterial({color:0xf1efe8,roughness:1}));
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+
+/* ---------- helpers ---------- */
+function std(c,o){return new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.9},o||{}));}
+function box(w,h,d,mat,x,y,z,parent,shadow){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);if(shadow!==false){m.castShadow=true;m.receiveShadow=true;}(parent||scene).add(m);return m;}
+function cyl(rt,rb,h,mat,x,y,z,parent,seg){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||18),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;(parent||scene).add(m);return m;}
+function sph(r,mat,x,y,z,parent,seg){const m=new THREE.Mesh(new THREE.SphereGeometry(r,seg||14,seg||10),mat);m.position.set(x,y,z);m.castShadow=true;(parent||scene).add(m);return m;}
+function makeCanvas(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');fn(x,w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;t.encoding=THREE.sRGBEncoding;return t;}
+function rr(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath();}
+
+/* ---------- procedural textures ---------- */
+const quiltTex=makeCanvas(256,256,(x,w,h)=>{
+  x.fillStyle='#efe8da';x.fillRect(0,0,w,h);
+  const n=2,s=w/n;
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+    const g=x.createRadialGradient(i*s+s/2,j*s+s/2,4,i*s+s/2,j*s+s/2,s*0.72);
+    g.addColorStop(0,'#fbf6ec');g.addColorStop(0.72,'#ebe3d0');g.addColorStop(1,'#d9cdb4');
+    x.fillStyle=g;x.fillRect(i*s,j*s,s,s);
+    x.strokeStyle='rgba(150,135,110,.55)';x.lineWidth=2.5;x.strokeRect(i*s+1.5,j*s+1.5,s-3,s-3);
+    x.setLineDash([4,4]);x.strokeStyle='rgba(125,110,88,.35)';x.lineWidth=1.5;
+    x.strokeRect(i*s+8,j*s+8,s-16,s-16);x.setLineDash([]);
+  }
+});
+quiltTex.wrapS=quiltTex.wrapT=THREE.RepeatWrapping;quiltTex.repeat.set(7,3);
+
+const solarTex=makeCanvas(256,160,(x,w,h)=>{
+  x.fillStyle='#0a1226';x.fillRect(0,0,w,h);
+  const cx=6,cy=4,cw=w/cx,ch=h/cy;
+  for(let i=0;i<cx;i++)for(let j=0;j<cy;j++){
+    x.fillStyle='#111f47';x.fillRect(i*cw+3,j*ch+3,cw-6,ch-6);
+    x.strokeStyle='#1c3573';x.lineWidth=1;
+    for(let k=1;k<3;k++){x.beginPath();x.moveTo(i*cw+k*cw/3,j*ch+4);x.lineTo(i*cw+k*cw/3,j*ch+ch-4);x.stroke();}
+  }
+  x.strokeStyle='#3f60b0';x.lineWidth=2;
+  for(let i=0;i<=cx;i++){x.beginPath();x.moveTo(i*cw,0);x.lineTo(i*cw,h);x.stroke();}
+  for(let j=0;j<=cy;j++){x.beginPath();x.moveTo(0,j*ch);x.lineTo(w,j*ch);x.stroke();}
+  x.globalAlpha=0.09;x.fillStyle='#ffffff';
+  x.beginPath();x.moveTo(0,h);x.lineTo(w*0.55,0);x.lineTo(w*0.8,0);x.lineTo(w*0.25,h);x.closePath();x.fill();
+  x.globalAlpha=1;
+});
+
+const espTex=makeCanvas(256,176,(x,w,h)=>{
+  x.fillStyle='#182420';x.fillRect(0,0,w,h);
+  x.strokeStyle='#0d1512';x.lineWidth=8;x.strokeRect(4,4,w-8,h-8);
+  x.fillStyle='#101a16';x.fillRect(14,12,w-28,30);
+  x.strokeStyle='#2e433a';x.lineWidth=3;
+  for(let i=0;i<8;i++){x.beginPath();x.moveTo(22+i*27,16);x.lineTo(38+i*27,16);x.lineTo(38+i*27,38);x.lineTo(22+i*27,38);x.stroke();}
+  x.fillStyle='#b9bfc7';x.fillRect(86,52,116,60);
+  x.fillStyle='#8f959d';x.fillRect(86,52,116,10);
+  x.fillStyle='#39434c';x.font='700 13px monospace';x.fillText('ESP32-WROOM',96,90);
+  x.fillStyle='#c9ccd2';x.fillRect(10,70,36,26);x.fillStyle='#7d838b';x.fillRect(14,76,28,14);
+  x.fillStyle='#d8b544';
+  for(let i=0;i<14;i++){x.fillRect(26+i*15,6,8,5);x.fillRect(26+i*15,h-11,8,5);}
+  x.fillStyle='#c0392b';x.fillRect(150,126,11,9);
+  x.fillStyle='#3d7bd0';x.fillRect(168,126,11,9);
+  x.fillStyle='#20262b';x.fillRect(196,120,42,30);
+  x.fillStyle='#3a4148';x.fillRect(200,124,34,10);
+  x.fillStyle='#caa24a';x.fillRect(60,60,14,14);x.fillStyle='#333';x.fillRect(62,62,10,10);
+});
+
+const relayTex=makeCanvas(256,176,(x,w,h)=>{
+  x.fillStyle='#1d4e9e';x.fillRect(0,0,w,h);
+  x.strokeStyle='#123465';x.lineWidth=8;x.strokeRect(4,4,w-8,h-8);
+  x.fillStyle='#c7ccd6';x.fillRect(78,26,112,84);
+  x.strokeStyle='#5a6270';x.lineWidth=4;x.strokeRect(78,26,112,84);
+  x.fillStyle='#39404d';x.font='700 12px monospace';x.fillText('SRD-05VDC',88,64);x.fillText('SL-C',88,80);
+  x.fillStyle='#dfe3e8';x.fillRect(12,26,52,84);
+  x.fillStyle='#7c828e';
+  for(let i=0;i<3;i++){x.beginPath();x.arc(38,42+i*26,9,0,7);x.fill();}
+  x.fillStyle='#16181c';x.fillRect(200,34,40,22);x.fillRect(200,66,40,22);
+  x.fillStyle='#d8b544';for(let i=0;i<7;i++){x.fillRect(84+i*15,118,9,7);x.fillRect(84+i*15,150,9,7);}
+  x.fillStyle='#3fae5a';x.fillRect(16,126,11,9);x.fillStyle='#d04b3a';x.fillRect(34,126,11,9);
+});
+
+const battTex=makeCanvas(192,128,(x,w,h)=>{
+  x.fillStyle='#2e7d3c';x.fillRect(0,0,w,h);
+  x.strokeStyle='#1c4f25';x.lineWidth=6;x.strokeRect(3,3,w-6,h-6);
+  x.fillStyle='#c9ccd2';x.fillRect(8,44,30,22);
+  x.fillStyle='#16181c';x.fillRect(58,40,44,32);
+  x.fillStyle='#3a3a3a';x.fillRect(62,44,36,10);
+  x.fillStyle='#5c6cb0';x.fillRect(120,42,26,26);
+  x.strokeStyle='#d8b544';x.lineWidth=3;
+  x.strokeRect(158,38,24,34);
+  x.fillStyle='#e8e4d0';x.font='700 11px monospace';
+  x.fillText('SOLAR IN',10,20);x.fillText('BATT OUT',110,20);
+  x.fillStyle='#d8b544';for(let i=0;i<6;i++){x.fillRect(14+i*28,110,9,7);}
+  x.fillStyle='#d04b3a';x.fillRect(96,92,10,8);
+});
+
+const doorTex=makeCanvas(256,384,(x,w,h)=>{
+  x.fillStyle='#b3814a';x.fillRect(0,0,w,h);
+  for(let i=0;i<42;i++){x.fillStyle='rgba(90,60,30,'+(0.05+Math.random()*0.09)+')';x.fillRect(Math.random()*w,0,1+Math.random()*2,h);}
+  x.strokeStyle='rgba(70,45,22,.85)';x.lineWidth=5;
+  [[44,36,168,140],[44,208,168,140]].forEach(p=>{
+    x.strokeRect(p[0],p[1],p[2],p[3]);
+    x.strokeStyle='rgba(235,205,160,.5)';x.lineWidth=2;x.strokeRect(p[0]+5,p[1]+5,p[2]-10,p[3]-10);
+    x.strokeStyle='rgba(70,45,22,.85)';x.lineWidth=5;
+  });
+});
+
+const artTex=makeCanvas(128,160,(x,w,h)=>{
+  const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#cfe3ea');g.addColorStop(1,'#f6e7c8');
+  x.fillStyle=g;x.fillRect(0,0,w,h);
+  x.fillStyle='#f2c46a';x.beginPath();x.arc(92,40,16,0,7);x.fill();
+  x.fillStyle='#6b7d8a';x.beginPath();x.moveTo(0,120);x.lineTo(40,54);x.lineTo(84,120);x.closePath();x.fill();
+  x.fillStyle='#55636e';x.beginPath();x.moveTo(50,120);x.lineTo(92,70);x.lineTo(128,120);x.closePath();x.fill();
+  x.fillStyle='#4d5c46';x.fillRect(0,120,w,40);
+});
+
+const glowTex=makeCanvas(64,64,(x,w,h)=>{
+  const g=x.createRadialGradient(32,32,2,32,32,30);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(0.35,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g;x.fillRect(0,0,w,h);
+});
+
+/* ---------- materials ---------- */
+const MAT={
+  cardboard:std(0xb08e5f,{roughness:.95}),
+  cardDark:std(0x97764a,{roughness:.95}),
+  wall:std(0xf3ecdc,{roughness:.92}),
+  quilt:std(0xffffff,{map:quiltTex,roughness:.95}),
+  wood:std(0x8a5a33,{roughness:.8}),
+  woodLight:std(0xd6b184,{roughness:.85}),
+  woodFrame:std(0xcaa15e,{roughness:.7,metalness:.15}),
+  silver:std(0xc9ccd4,{roughness:.35,metalness:.8}),
+  dark:std(0x24242a,{roughness:.7}),
+  black:std(0x141418,{roughness:.55}),
+  grass:std(0x74935a,{roughness:1}),
+  path:std(0x9c9c99,{roughness:1}),
+  leaf:std(0x3e6b33,{roughness:1}),
+  leaf2:std(0x557f45,{roughness:1}),
+  solar:std(0xffffff,{map:solarTex,roughness:.35,metalness:.25}),
+  white:std(0xf5f5f2,{roughness:.8}),
+  tank:std(0x17181c,{roughness:.5}),
+  glass:new THREE.MeshStandardMaterial({color:0xbcd6e4,transparent:true,opacity:.22,roughness:.1,metalness:.15,emissive:0xffc37a,emissiveIntensity:0,side:THREE.DoubleSide}),
+  glassDark:std(0x23303c,{roughness:.15,metalness:.3}),
+  bulb:new THREE.MeshStandardMaterial({color:0xfff4dd,emissive:0xffd9a0,emissiveIntensity:0,roughness:.4}),
+  espBoard:std(0xffffff,{map:espTex,roughness:.6}),
+  relayBoard:std(0xffffff,{map:relayTex,roughness:.6}),
+  battBoard:std(0xffffff,{map:battTex,roughness:.6}),
+  doorWood:std(0xffffff,{map:doorTex,roughness:.75})
+};
+const ledRed=new THREE.MeshStandardMaterial({color:0x550f0a,emissive:0xff2a1a,emissiveIntensity:.15});
+const ledGreen=new THREE.MeshStandardMaterial({color:0x0c3a14,emissive:0x2dff5a,emissiveIntensity:.15});
+
+/* ---------- base platform & yard ---------- */
+box(27,1.2,19,MAT.cardboard,0,0.6,1);
+box(25.6,0.14,17.6,MAT.cardDark,0,1.24,1);          // inner liner
+box(25.4,0.1,17.4,MAT.grass,0,1.28,1);              // lawn
+box(2.6,0.08,4.8,MAT.path,0,1.32,7.3);              // walkway
+[[0,6.62,26.4],[0,-7.78,26.4]].forEach(p=>box(p[2],0.1,0.34,MAT.cardDark,p[0],1.34,p[1]));
+[[12.9,1,0.34],[-12.9,1,0.34]].forEach(p=>box(0.34,0.1,14.9,MAT.cardDark,p[0],1.34,1));
+
+/* pebbles */
+const peb=new THREE.InstancedMesh(new THREE.SphereGeometry(0.1,6,5),std(0xe9e7df,{roughness:1}),70);
+{const d=new THREE.Object3D();for(let i=0;i<70;i++){const s=i%2?1:-1;
+ d.position.set(s*(2.1+Math.random()*1.7),1.32,4.9+Math.random()*2.8);
+ d.scale.set(0.6+Math.random()*0.8,0.45+Math.random()*0.5,0.6+Math.random()*0.8);
+ d.rotation.y=Math.random()*3;d.updateMatrix();peb.setMatrixAt(i,d.matrix);}}
+peb.receiveShadow=true;scene.add(peb);
+
+/* grass tufts */
+const tuft=new THREE.InstancedMesh(new THREE.ConeGeometry(0.06,0.26,5),std(0x5f8446,{roughness:1}),90);
+{const d=new THREE.Object3D();let i=0;while(i<90){const px=-12.5+Math.random()*25,pz=-7.4+Math.random()*16.6;
+ if(Math.abs(px)<8.6&&Math.abs(pz-0)<4.6)continue; if(Math.abs(px)<1.7&&pz>4)continue;
+ d.position.set(px,1.4,pz);d.rotation.y=Math.random()*3;d.updateMatrix();tuft.setMatrixAt(i++,d.matrix);}}
+scene.add(tuft);
+
+/* bushes */
+[[-12,7.6,1],[-9.5,8.4,1.3],[10.5,8.2,1.2],[12.3,5.4,0.9],[-12.4,3.2,1.1],[8.9,8.9,0.8]].forEach((p,i)=>{
+  const m=new THREE.Mesh(new THREE.IcosahedronGeometry(0.62*p[2],1),i%2?MAT.leaf:MAT.leaf2);
+  m.position.set(p[0],1.55*p[2],p[1]);m.scale.y=0.8;m.castShadow=m.receiveShadow=true;scene.add(m);
+});
+
+/* picket fences */
+function fence(x1,x2,z){
+  const g=new THREE.Group();const len=x2-x1,n=Math.round(len/0.46);
+  for(let i=0;i<=n;i++){const px=x1+(i===n?len:i*(len/n));
+    box(0.2,0.98,0.07,MAT.woodLight,px,1.78,z,g);
+    const tip=new THREE.Mesh(new THREE.ConeGeometry(0.145,0.18,4),MAT.woodLight);
+    tip.position.set(px,2.34,z);tip.rotation.y=Math.PI/4;tip.castShadow=true;g.add(tip);}
+  box(len,0.1,0.05,MAT.woodLight,(x1+x2)/2,1.62,z,g);
+  box(len,0.1,0.05,MAT.woodLight,(x1+x2)/2,2.05,z,g);
+  scene.add(g);
+}
+fence(-12.8,-1.6,8.6);fence(1.6,12.8,8.6);
+
+/* ---------- house shell ---------- */
+const houseG=new THREE.Group();scene.add(houseG);
+function wb(x1,x2,y1,y2){box(x2-x1,y2-y1,0.4,MAT.wall,(x1+x2)/2,(y1+y2)/2,4,houseG);}
+wb(-8,-6.4,1.7,6.7);            // left col
+wb(-6.4,-1.7,1.7,2.8);          // under left window
+wb(-1.7,-0.9,1.7,6.7);          // col B
+wb(0.9,1.7,1.7,6.7);            // col C
+wb(1.7,4.6,1.7,2.9);            // under right window
+wb(4.6,8,1.7,6.7);              // right col (device wall)
+wb(-6.4,-1.7,5.4,6.7);          // over left window
+wb(1.7,4.6,5.4,6.7);            // over right window
+wb(-0.9,0.9,4.7,6.7);           // over door
+box(16,5,0.4,MAT.wall,0,4.2,-4,houseG);      // back
+box(0.4,5,8,MAT.wall,-8,4.2,0,houseG);       // sides
+box(0.4,5,8,MAT.wall,8,4.2,0,houseG);
+box(16.6,0.5,8.6,MAT.wall,0,1.45,0,houseG);  // plinth
+box(15.4,0.1,7.6,std(0xc9a876,{roughness:.85}),0,1.76,0,houseG); // interior floor
+
+/* window frames + glass */
+function windowFrame(x1,x2,y1,y2){
+  const cx=(x1+x2)/2,cy=(y1+y2)/2,w=x2-x1,h=y2-y1;
+  box(w+0.3,0.15,0.55,MAT.woodFrame,cx,y2+0.07,4,houseG);
+  box(w+0.44,0.18,0.75,MAT.woodFrame,cx,y1-0.09,4,houseG);
+  box(0.15,h,0.55,MAT.woodFrame,x1-0.07,cy,4,houseG);
+  box(0.15,h,0.55,MAT.woodFrame,x2+0.07,cy,4,houseG);
+  box(0.06,h,0.12,MAT.woodFrame,cx,cy,4.06,houseG,false);
+  box(w,0.06,0.12,MAT.woodFrame,cx,cy,4.06,houseG,false);
+  const gl=new THREE.Mesh(new THREE.PlaneGeometry(w-0.1,h-0.1),MAT.glass);
+  gl.position.set(cx,cy,4);houseG.add(gl);
+}
+windowFrame(-6.4,-1.7,2.8,5.4);
+windowFrame(1.7,4.6,2.9,5.4);
+/* right-side decorative window */
+{const g=new THREE.Group();g.position.set(8.2,4.9,-1.6);
+ box(0.1,1.5,0.14,MAT.woodFrame,0,0.72,0,g);box(0.1,1.5,0.14,MAT.woodFrame,0,-0.72,0,g);
+ box(0.1,0.14,1.5,MAT.woodFrame,0,0,0.68,g);box(0.1,0.14,1.5,MAT.woodFrame,0,0,-0.68,g);
+ const gl=new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.3),MAT.glassDark);gl.rotation.y=Math.PI/2;gl.position.x=0.02;g.add(gl);
+ scene.add(g);}
+
+/* gables + quilted roof */
+const gShape=new THREE.Shape();gShape.moveTo(-4.2,0);gShape.lineTo(4.2,0);gShape.lineTo(0,3.3);gShape.closePath();
+[8.2,-7.8].forEach(gx=>{const m=new THREE.Mesh(new THREE.ExtrudeGeometry(gShape,{depth:0.4,bevelEnabled:false}),MAT.wall);
+ m.rotation.y=-Math.PI/2;m.position.set(gx,6.7,0);m.castShadow=m.receiveShadow=true;houseG.add(m);});
+const rAng=0.565;
+const roofF=box(17.8,0.4,7.0,MAT.quilt,0,8.35,2.60,houseG);roofF.rotation.x=rAng;
+const roofB=box(17.8,0.4,7.0,MAT.quilt,0,8.35,-2.60,houseG);roofB.rotation.x=-rAng;
+box(17.9,0.35,0.62,MAT.quilt,0,10.02,0,houseG);
+box(17.9,0.32,0.3,MAT.wall,0,6.42,5.5,houseG);
+box(17.9,0.32,0.3,MAT.wall,0,6.42,-5.5,houseG);
+
+/* chimney */
+box(1.5,2.2,1.5,MAT.wood,3.2,9.6,-0.4,houseG);
+box(1.8,0.28,1.8,MAT.silver,3.2,10.85,-0.4,houseG);
+box(1.0,0.35,1.0,MAT.dark,3.2,11.15,-0.4,houseG);
+
+/* ---------- solar panel ---------- */
+const solarG=new THREE.Group();solarG.position.set(-4.4,8.47,2.5);solarG.rotation.x=rAng;scene.add(solarG);
+box(4.8,0.08,3.5,MAT.silver,0,0.02,0,solarG);
+const panelTop=box(4.55,0.12,3.28,MAT.solar,0,0.14,0,solarG);
+box(0.12,0.3,0.12,MAT.silver,-2,0.1,-1.4,solarG);box(0.12,0.3,0.12,MAT.silver,2,0.1,1.4,solarG);
+
+/* ---------- portico, door, servo ---------- */
+const awning=box(3.4,0.16,1.9,MAT.woodLight,0,4.95,4.8,scene);awning.rotation.x=0.13;
+box(0.12,0.5,0.12,MAT.wood,-1.45,4.6,4.28,scene).rotation.z=0.6;
+box(0.12,0.5,0.12,MAT.wood,1.45,4.6,4.28,scene).rotation.z=-0.6;
+box(0.16,3.14,0.55,MAT.woodFrame,-0.98,3.22,4,scene);
+box(0.16,3.14,0.55,MAT.woodFrame,0.98,3.22,4,scene);
+box(2.12,0.16,0.55,MAT.woodFrame,0,4.79,4,scene);
+box(1.9,0.06,0.7,MAT.wood,0,1.72,4.35,scene);
+const doorG=new THREE.Group();doorG.position.set(-0.9,1.7,4.32);scene.add(doorG);
+const doorMats=[MAT.wood,MAT.wood,MAT.wood,MAT.wood,MAT.doorWood,MAT.doorWood];
+const doorMesh=new THREE.Mesh(new THREE.BoxGeometry(1.74,2.94,0.1),doorMats);
+doorMesh.position.set(0.87,1.47,0);doorMesh.castShadow=doorMesh.receiveShadow=true;doorG.add(doorMesh);
+sph(0.06,MAT.silver,1.55,1.45,0.1,doorG,10);
+/* servo on awning */
+const servoG=new THREE.Group();servoG.position.set(-1.3,5.22,4.6);scene.add(servoG);
+box(0.34,0.32,0.5,std(0x2b5cb8,{roughness:.5}),0,0.14,0,servoG);
+cyl(0.09,0.09,0.1,MAT.dark,0,0.34,-0.14,servoG,12);
+const servoArm=new THREE.Group();servoArm.position.set(0,0.36,-0.16);servoG.add(servoArm);
+box(0.06,0.5,0.05,MAT.white,0,-0.25,0,servoArm);
+
+/* steps */
+box(2.5,0.5,0.6,std(0xa7a49c,{roughness:1}),0,1.45,4.42,scene);
+box(2.5,0.28,0.6,std(0xa7a49c,{roughness:1}),0,1.34,4.98,scene);
+
+/* potted plants by door */
+[-1.9,1.9].forEach(px=>{
+  cyl(0.26,0.2,0.36,std(0x9c5c30,{roughness:.9}),px,1.44,5.3,scene,12);
+  sph(0.3,MAT.leaf,px,1.78,5.3,scene);sph(0.22,MAT.leaf2,px+0.15,2.0,5.2,scene);sph(0.2,MAT.leaf2,px-0.18,1.95,5.42,scene);
+});
+
+/* ---------- interior furniture ---------- */
+const rug=new THREE.Mesh(new THREE.PlaneGeometry(4,2.6),std(0x7a4444,{roughness:1}));
+rug.rotation.x=-Math.PI/2;rug.position.set(-4,1.82,-0.8);rug.receiveShadow=true;scene.add(rug);
+box(2.8,0.55,1.1,std(0x6b6b7a,{roughness:.95}),-4.6,2.08,-2.3,scene);
+box(2.8,0.75,0.25,std(0x63636f,{roughness:.95}),-4.6,2.62,-2.78,scene);
+box(0.28,0.72,1.1,std(0x5d5d69,{roughness:.95}),-6.1,2.15,-2.3,scene);
+box(0.28,0.72,1.1,std(0x5d5d69,{roughness:.95}),-3.1,2.15,-2.3,scene);
+box(1.2,0.28,0.9,std(0x8d8d9c,{roughness:.95}),-4.9,2.45,-2.35,scene).rotation.y=0.06;
+box(1.2,0.28,0.9,std(0x83838f,{roughness:.95}),-4.2,2.45,-2.3,scene).rotation.y=-0.08;
+box(1.5,0.1,0.85,MAT.wood,-3.7,2.25,-0.5,scene);
+[[-0.65,-0.35],[0.65,-0.35],[-0.65,0.35],[0.65,0.35]].forEach(p=>box(0.08,0.42,0.08,MAT.wood,-3.7+p[0],2.0,-0.5+p[1],scene,false));
+function picture(px,py,w,h){box(w+0.1,h+0.1,0.06,MAT.wood,px,py,-3.83,scene,false);
+  const a=new THREE.Mesh(new THREE.PlaneGeometry(w,h),std(0xffffff,{map:artTex}));a.position.set(px,py,-3.79);scene.add(a);}
+picture(-5.2,4.7,0.95,1.2);picture(-3.7,4.55,0.7,0.9);
+cyl(0.22,0.17,0.4,std(0xa8563a,{roughness:.9}),-7,1.95,-3,scene,12);
+sph(0.34,MAT.leaf,-7,2.5,-3,scene);sph(0.26,MAT.leaf2,-6.7,2.75,-3.1,scene);
+/* dining / kitchen */
+box(1.0,2.2,1.0,MAT.white,7.0,2.9,-3.1,scene);
+box(0.08,1.6,0.06,MAT.silver,6.55,2.9,-2.58,scene,false);
+box(1.2,1.0,0.9,MAT.dark,2.5,2.3,-3.3,scene);
+box(1.1,0.08,0.8,MAT.black,2.5,2.84,-3.3,scene);
+[[2.2,-3.5],[2.8,-3.5],[2.2,-3.1],[2.8,-3.1]].forEach(p=>cyl(0.09,0.09,0.06,MAT.silver,p[0],2.92,p[1],scene,10));
+box(1.5,0.1,1.0,MAT.wood,4.3,2.5,-1.2,scene);
+[[-0.65,-0.4],[0.65,-0.4],[-0.65,0.4],[0.65,0.4]].forEach(p=>box(0.09,0.7,0.09,MAT.wood,4.3+p[0],2.1,-1.2+p[1],scene,false));
+[[3.5,-0.5,0.4],[5.1,-1.9,-0.5]].forEach(p=>{box(0.5,0.09,0.5,MAT.woodLight,p[0],2.2,p[1],scene);
+ box(0.5,0.62,0.08,MAT.woodLight,p[0],2.55,p[1]+(p[2]>0?-0.24:0.24),scene).rotation.y=p[2];
+ [[-0.2,-0.2],[0.2,-0.2],[-0.2,0.2],[0.2,0.2]].forEach(q=>box(0.06,0.42,0.06,MAT.wood,p[0]+q[0],1.95,p[1]+q[1],scene,false));});
+
+/* ---------- cooling fan (right room) ---------- */
+const fanG=new THREE.Group();fanG.position.set(5.7,1.82,3.1);fanG.rotation.y=Math.PI;scene.add(fanG);
+cyl(0.36,0.42,0.09,MAT.dark,0,0.05,0,fanG,16);
+cyl(0.05,0.05,1.45,MAT.silver,0,0.8,0,fanG,10);
+const fanHead=new THREE.Group();fanHead.position.set(0,1.55,0);fanG.add(fanHead);
+cyl(0.2,0.22,0.2,MAT.dark,0,0,0.08,fanHead,14).rotation.x=Math.PI/2;
+const fanBlades=new THREE.Group();fanHead.add(fanBlades);
+for(let i=0;i<4;i++){const b=box(0.52,0.15,0.03,std(0xdfe3e8,{roughness:.5}),0,0,0,fanBlades,false);
+ b.position.x=0.34;const hold=new THREE.Group();hold.rotation.z=i*Math.PI/2;hold.add(b);b.position.set(0.36,0,0);fanBlades.add(hold);}
+const cage=new THREE.Mesh(new THREE.TorusGeometry(0.56,0.028,8,26),MAT.silver);cage.position.z=0.14;fanHead.add(cage);
+const cage2=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.02,8,20),MAT.silver);cage2.position.z=0.14;fanHead.add(cage2);
+
+/* ---------- sensors ---------- */
+/* temperature sensor (DHT, inside left window) */
+const tempSG=new THREE.Group();tempSG.position.set(-6.0,5.05,3.85);scene.add(tempSG);
+box(0.32,0.48,0.12,MAT.white,0,0,0,tempSG);
+box(0.2,0.1,0.05,MAT.dark,0,0.08,0.07,tempSG,false);
+const tempLed=sph(0.035,ledRed,0.09,-0.14,0.07,tempSG,8);
+/* light sensor (LDR, right side wall) */
+const lightSG=new THREE.Group();lightSG.position.set(8.24,5.0,1.5);scene.add(lightSG);
+box(0.1,0.46,0.34,MAT.white,0,0,0,lightSG);
+const ldr=cyl(0.08,0.08,0.05,std(0x7a2a1e,{roughness:.4}),0.08,0.08,0,lightSG,12);ldr.rotation.z=Math.PI/2;
+const lightLed=sph(0.035,ledGreen,0.07,-0.13,0,lightSG,8);
+/* PIR motion sensor (front wall) */
+const motionSG=new THREE.Group();motionSG.position.set(-1.3,5.75,4.3);scene.add(motionSG);
+box(0.36,0.5,0.12,MAT.white,0,0,0,motionSG);
+const dome=sph(0.14,std(0xf2f0ea,{roughness:.4}),0,0.05,0.08,motionSG,12);dome.scale.y=0.75;
+const motionLed=sph(0.032,ledRed,0.1,-0.18,0.07,motionSG,8);
+
+/* ---------- wall devices: LCD / ESP32 / relay / buzzer ---------- */
+const lcdG=new THREE.Group();lcdG.position.set(6.3,5.7,4.28);scene.add(lcdG);
+box(2.3,1.15,0.16,std(0x17171c,{roughness:.5}),0,0,0,lcdG);
+const lcdCanvas=document.createElement('canvas');lcdCanvas.width=512;lcdCanvas.height=224;
+const lcdX=lcdCanvas.getContext('2d');
+const lcdTex=new THREE.CanvasTexture(lcdCanvas);lcdTex.encoding=THREE.sRGBEncoding;lcdTex.anisotropy=4;
+const lcdScreen=new THREE.Mesh(new THREE.PlaneGeometry(2.02,0.86),new THREE.MeshBasicMaterial({map:lcdTex}));
+lcdScreen.position.z=0.09;lcdG.add(lcdScreen);
+
+const espG=new THREE.Group();espG.position.set(6.3,4.35,4.3);scene.add(espG);
+box(1.52,1.02,0.1,std(0x11161a,{roughness:.6}),0,0,0,espG);
+const espFace=new THREE.Mesh(new THREE.PlaneGeometry(1.42,0.94),MAT.espBoard);espFace.position.z=0.06;espG.add(espFace);
+const espLed=sph(0.04,ledRed,0.55,0.32,0.08,espG,8);
+
+const relayG=new THREE.Group();relayG.position.set(6.3,3.15,4.32);scene.add(relayG);
+box(1.3,0.86,0.1,MAT.relayBoard,0,0,0,relayG);
+box(0.46,0.44,0.36,std(0xc7ccd6,{roughness:.5}),-0.12,0.05,0.2,relayG);
+const relayFlag=new THREE.Group();relayFlag.position.set(-0.42,0.32,0.08);relayG.add(relayFlag);
+box(0.1,0.14,0.05,MAT.dark,0,-0.05,0,relayFlag,false);
+const relayLed=sph(0.04,ledRed,0.48,-0.28,0.08,relayG,8);
+
+const buzzerG=new THREE.Group();buzzerG.position.set(6.05,2.35,4.34);scene.add(buzzerG);
+const buzBody=cyl(0.2,0.2,0.14,MAT.black,0,0,0,buzzerG,18);buzBody.rotation.x=Math.PI/2;
+const buzzerMem=cyl(0.13,0.13,0.03,std(0x2a2a30,{roughness:.4}),0,0,0.08,buzzerG,16);buzzerMem.rotation.x=Math.PI/2;
+const ringMats=[],rings=[];
+for(let i=0;i<3;i++){const rm=new THREE.MeshBasicMaterial({color:0xff5a3a,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
+ ringMats.push(rm);const r=new THREE.Mesh(new THREE.TorusGeometry(0.22,0.016,6,26),rm);r.position.set(6.05,2.35,4.5);r.visible=false;scene.add(r);rings.push(r);}
+
+/* ---------- battery + charge controller tower ---------- */
+const battG=new THREE.Group();scene.add(battG);
+box(2.0,2.6,2.0,MAT.cardboard,-11.6,2.5,2.5,battG);
+box(2.1,0.14,2.1,MAT.cardDark,-11.6,3.85,2.5,battG);
+cyl(0.85,0.85,1.3,MAT.tank,-11.6,4.55,2.5,battG,20);
+cyl(0.88,0.88,0.12,MAT.black,-11.6,5.25,2.5,battG,20);
+box(0.52,0.32,0.38,MAT.white,-11.1,5.5,2.2,battG);
+box(1.12,0.8,0.08,std(0x1c5a28,{roughness:.6}),-11.6,2.9,3.55,battG);
+const battFace=new THREE.Mesh(new THREE.PlaneGeometry(1.02,0.7),MAT.battBoard);battFace.position.set(-11.6,2.9,3.6);battG.add(battFace);
+const battLed=sph(0.04,ledRed,-11.2,3.14,3.62,battG,8);
+[["#c0392b",[[ -11.9,5.5,2.5],[-12.4,4.6,2.95],[-12.3,3.4,3.4],[-11.6,2.6,3.7],[-9.5,1.8,4.6],[-7.2,1.6,4.9]]],
+ ["#22262c",[[-11.15,5.55,2.35],[-10.7,4.5,2.0],[-10.85,3.2,1.9],[-10.4,2.4,2.4],[-9,1.9,3.6],[-7.5,1.7,4.3]]]].forEach(w=>{
+  const curve=new THREE.CatmullRomCurve3(w[1].map(p=>new THREE.Vector3(p[0],p[1],p[2])));
+  const tube=new THREE.Mesh(new THREE.TubeGeometry(curve,40,0.045,6),std(new THREE.Color(w[0]).getHex(),{roughness:.6}));
+  tube.castShadow=true;scene.add(tube);
+});
+
+/* ---------- lights: porch, garden, interior bulbs ---------- */
+const lightsG=new THREE.Group();scene.add(lightsG);
+[[-1.75,5.35],[1.5,5.2]].forEach(p=>{
+  const shade=sph(0.16,MAT.white,p[0],p[1]+0.1,4.3,lightsG,12);shade.scale.y=0.7;
+  sph(0.1,MAT.bulb,p[0],p[1],4.33,lightsG,10);
+  box(0.1,0.22,0.1,MAT.dark,p[0],p[1]+0.26,4.22,lightsG,false);
+});
+[[-2.7,6.9],[2.4,6.6]].forEach(p=>{
+  cyl(0.05,0.07,0.85,MAT.dark,p[0],1.7,p[1],lightsG,10);
+  cyl(0.1,0.1,0.24,MAT.bulb,p[0],2.2,p[1],lightsG,10);
+  cyl(0.11,0.11,0.05,MAT.dark,p[0],2.34,p[1],lightsG,10);
+});
+/* interior ceiling fixtures */
+[[-4,-0.8],[4.3,-1.1]].forEach(p=>{
+  cyl(0.14,0.14,0.06,MAT.white,p[0],5.5,p[1],lightsG,12);
+  sph(0.12,MAT.bulb,p[0],5.4,p[1],lightsG,10);
+});
+const intLightL=new THREE.PointLight(0xffc37a,0,10,2);intLightL.position.set(-4,5.2,-0.8);scene.add(intLightL);
+const intLightR=new THREE.PointLight(0xffc37a,0,10,2);intLightR.position.set(4.3,5.2,-1.1);scene.add(intLightR);
+const porchLight=new THREE.PointLight(0xfff0c8,0,6,2);porchLight.position.set(0,5.2,4.9);scene.add(porchLight);
+const gardenLight=new THREE.PointLight(0xffd9a0,0,5,2);gardenLight.position.set(0,2.3,6.8);scene.add(gardenLight);
+
+/* ---------- flow visualization (power + data) ---------- */
+const flowGroup=new THREE.Group();scene.add(flowGroup);
+const flowPaths=[],flowPulse={};
+let simNow=0;
+function pulse(id,sec){flowPulse[id]=Math.max(flowPulse[id]||0,simNow+sec);}
+const PATHS=[
+ ['pw_solar_batt','p',[[-4.4,8.75,2.7],[-6.8,9.5,3.5],[-9.3,7.6,3.8],[-11.2,5.8,3.3],[-11.6,4.95,2.9]]],
+ ['pw_batt_esp','p',[[-11.6,2.95,3.65],[-10.6,2.1,4.9],[-7,1.85,5.8],[-2,1.9,6.1],[2.5,1.95,6.0],[5.2,2.5,5.3],[6.3,3.1,4.75],[6.3,4.0,4.55]]],
+ ['pw_esp_relay','p',[[6.3,4.05,4.5],[6.3,3.45,4.52]]],
+ ['pw_relay_fan','p',[[6.3,2.95,4.5],[6.25,3.2,4.0],[5.95,3.35,3.5],[5.72,3.35,3.2]]],
+ ['pw_esp_lcd','p',[[6.3,4.65,4.5],[6.3,5.35,4.5]]],
+ ['pw_esp_buzzer','p',[[6.05,4.05,4.5],[6.05,2.7,4.58]]],
+ ['pw_esp_servo','p',[[6.3,4.65,4.5],[4.4,5.35,4.75],[1.6,5.45,4.85],[-0.6,5.3,4.7]]],
+ ['pw_esp_porch','p',[[6.3,4.65,4.5],[4.5,5.5,4.7],[2.3,5.35,4.5],[1.55,5.25,4.4],[-0.3,5.3,4.4],[-1.7,5.4,4.4]]],
+ ['pw_esp_lights','p',[[6.3,4.5,4.45],[5.3,4.9,4.05],[4.5,5.5,3.4],[4.3,5.4,1.2],[4.3,5.3,-1.0],[0.5,5.8,-1.0],[-3.9,5.4,-0.8]]],
+ ['d_temp','d',[[-6.0,5.05,4.0],[-4.3,5.6,4.35],[-2.5,5.55,4.6],[-0.2,5.15,4.75],[2.4,4.9,4.75],[4.7,4.6,4.62],[6.05,4.4,4.5]]],
+ ['d_light','d',[[8.3,5.0,1.7],[8.4,4.6,3.2],[7.7,4.5,4.15],[6.75,4.4,4.45]]],
+ ['d_motion','d',[[-1.3,5.75,4.45],[-0.4,5.25,4.75],[1.2,5.05,4.8],[3.2,4.8,4.7],[5.1,4.55,4.6],[6.05,4.4,4.5]]]
+];
+PATHS.forEach(cfg=>{
+  const color=cfg[1]==='p'?0xffb547:0x3fd6ff;
+  const curve=new THREE.CatmullRomCurve3(cfg[2].map(p=>new THREE.Vector3(p[0],p[1],p[2])));
+  const lineMat=new THREE.LineBasicMaterial({color:color,transparent:true,opacity:0});
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(60)),lineMat);
+  flowGroup.add(line);
+  const n=clamp(Math.round(curve.getLength()*1.5),5,16);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));
+  const pMat=new THREE.PointsMaterial({color:color,size:0.3,map:glowTex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,alphaTest:0.01});
+  const pts=new THREE.Points(geo,pMat);pts.frustumCulled=false;flowGroup.add(pts);
+  flowPaths.push({id:cfg[0],curve,pts,lineMat,pMat,n,alpha:0,active:false,speed:0.22+Math.random()*0.14});
+});
+
+/* ---------- sun beam + sprite (solar charging) ---------- */
+const beamMat=new THREE.MeshBasicMaterial({color:0xffe6a3,transparent:true,opacity:0,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false});
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.5,2.0,9,20,1,true),beamMat);
+{const from=new THREE.Vector3(-1.2,15.8,7.4),to=new THREE.Vector3(-4.4,8.6,2.6);
+ const dir=to.clone().sub(from);beam.scale.set(1,dir.length()/9,1);
+ beam.position.copy(from).add(to).multiplyScalar(0.5);
+ beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.clone().normalize());}
+scene.add(beam);
+const sunSpriteMat=new THREE.SpriteMaterial({map:glowTex,color:0xffe9b0,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+const sunSprite=new THREE.Sprite(sunSpriteMat);sunSprite.position.set(-1.2,15.9,7.4);sunSprite.scale.setScalar(6);scene.add(sunSprite);
+
+/* ---------- heat shimmer particles ---------- */
+const HEAT_N=80;
+const heatGeo=new THREE.BufferGeometry();
+heatGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(HEAT_N*3),3));
+const heatSpd=[];
+{const p=heatGeo.attributes.position;
+ for(let i=0;i<HEAT_N;i++){const left=i<HEAT_N/2;
+  p.setXYZ(i,left?-7+Math.random()*5.4:1.8+Math.random()*5.2,2+Math.random()*3.6,-3.4+Math.random()*6.8);
+  heatSpd.push(0.4+Math.random()*0.6);}}
+const heatMat=new THREE.PointsMaterial({color:0xff7a3d,size:0.32,map:glowTex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,alphaTest:0.01});
+const heatPts=new THREE.Points(heatGeo,heatMat);heatPts.frustumCulled=false;scene.add(heatPts);
+
+/* ---------- visitor silhouette ---------- */
+const walker=new THREE.Group();walker.visible=false;scene.add(walker);
+const walkMat=new THREE.MeshStandardMaterial({color:0x14161f,roughness:.8,transparent:true,opacity:0});
+const wTorso=box(0.5,0.78,0.28,walkMat,0,1.32,0,walker,false);
+const wHead=sph(0.17,walkMat,0,1.93,0,walker,12);
+const wArmL=box(0.13,0.66,0.16,walkMat,0,1.3,0,walker,false),wArmR=wArmL.clone();walker.add(wArmR);
+const legL=new THREE.Group(),legR=new THREE.Group();
+legL.position.set(-0.13,0.95,0);legR.position.set(0.13,0.95,0);walker.add(legL);walker.add(legR);
+box(0.16,0.92,0.2,walkMat,0,-0.46,0,legL,false);box(0.16,0.92,0.2,walkMat,0,-0.46,0,legR,false);
+wArmL.position.set(-0.34,1.3,0);wArmR.position.set(0.34,1.3,0);
+const wPivL=new THREE.Group(),wPivR=new THREE.Group(),wPivAL=new THREE.Group(),wPivAR=new THREE.Group();
+wPivL.position.set(-0.13,0.95,0);wPivR.position.set(0.13,0.95,0);
+wPivAL.position.set(-0.34,1.62,0);wPivAR.position.set(0.34,1.62,0);
+walker.remove(legL);walker.remove(legR);walker.remove(wArmL);walker.remove(wArmR);
+wPivL.add(legL);wPivR.add(legR);wPivAL.add(wArmL);wPivAR.add(wArmR);
+wArmL.position.set(0,-0.32,0);wArmR.position.set(0,-0.32,0);
+legL.position.set(0,-0.47,0);legR.position.set(0,-0.47,0);
+walker.add(wPivL);walker.add(wPivR);walker.add(wPivAL);walker.add(wPivAR);
+
+function walkerPos(s){
+  const a=new THREE.Vector3(-16,1.42,9.8),b=new THREE.Vector3(-5.2,1.42,7.5),c=new THREE.Vector3(-1.9,1.42,6.3);
+  return s<0.5?a.clone().lerp(b,s*2):b.clone().lerp(c,(s-0.5)*2);
+}
+
+/* ---------- LCD drawing ---------- */
+let lcdCur='';
+function setLCD(l1,l2){
+  const key=l1+'|'+l2;if(key===lcdCur)return;lcdCur=key;
+  lcdX.fillStyle='#0d2a86';lcdX.fillRect(0,0,512,224);
+  const g=lcdX.createRadialGradient(256,112,20,256,112,300);
+  g.addColorStop(0,'#1e49d0');g.addColorStop(1,'#0c2678');
+  lcdX.fillStyle=g;lcdX.fillRect(0,0,512,224);
+  lcdX.fillStyle='rgba(255,255,255,.95)';
+  lcdX.shadowColor='#9db8ff';lcdX.shadowBlur=14;
+  lcdX.font='700 42px "JetBrains Mono",monospace';lcdX.textAlign='center';lcdX.textBaseline='middle';
+  lcdX.fillText(l1,256,80);lcdX.fillText(l2,256,152);
+  lcdX.shadowBlur=0;
+  lcdX.fillStyle='rgba(0,0,20,.07)';
+  for(let y=0;y<224;y+=4)lcdX.fillRect(0,y,512,1.6);
+  lcdTex.needsUpdate=true;
+}
+
+/* ---------- component registry / selection ---------- */
+const COMP={},pickables=[];
+function reg(id,root,name,type,desc,links,status){
+  root.traverse(o=>{if(o.isMesh){o.userData.cid=id;pickables.push(o);}});
+  COMP[id]={root,name,type,desc,links,status};
+}
+reg('solar',solarG,'Solar Panel','POWER INPUT','5W photovoltaic panel mounted on the quilted roof. Converts sunlight into DC electricity and feeds the charge controller.','Panel output &rarr; Charge controller / Battery',()=>sim.solarActive?'GENERATING · 5.1 V · 0.92 A':'IDLE · 0.0 V · no sunlight');
+reg('battery',battG,'Battery + Charge Controller','STORAGE','Li-ion battery bank with TP4056 charge controller on the cardboard tower. Stores solar energy and powers the ESP32 through the power module.','Battery &rarr; Power module &rarr; ESP32',()=>sim.battery.toFixed(0)+'% · '+(sim.solarActive?'CHARGING (solar)':'DISCHARGING (supplying ESP32)'));
+reg('esp',espG,'ESP32 Controller','MCU','ESP32-WROOM microcontroller. Reads all sensors, drives the relay, fan, servo, buzzer, LCD and lights. Brain of the Smart Quilt Home.','GPIO &rarr; relay · servo · buzzer · LCD · lights',()=>'MODE: '+sim.mode+' · loop 10 Hz · WiFi OK');
+reg('lcd',lcdG,'LCD 16x2 Display','HMI','I2C character LCD with blue backlight. Live status messages for every simulation event.','I2C &larr; ESP32',()=>'NOW: '+lcdCur.replace('|','  /  '));
+reg('relay',relayG,'Relay Module','ACTUATOR DRIVER','5V single-channel relay. ESP32 pin closes the contact to switch the cooling fan when temperature crosses 35&deg;C.','ESP32 &rarr; Relay &rarr; Cooling fan',()=>'CHANNEL 1: '+(sim.relayOn?'CLOSED (ON)':'OPEN (OFF)'));
+reg('fan',fanG,'Cooling Fan','ACTUATOR','DC cooling fan inside the dining room, driven by the relay. Spins up when the temperature sensor reports &ge;35&deg;C.','Power &larr; Relay',()=>sim.fanOn?'RUNNING · ~2100 RPM':'STOPPED');
+reg('servo',servoG,'Servo Motor (SG90)','ACTUATOR','Micro servo mounted above the door. Rotates its arm to pull the smart door open, then returns to close it.','PWM &larr; ESP32',()=>'ANGLE: '+Math.round(-doorCur/Math.PI*180*0.55+8)+'\u00B0');
+reg('door',doorG,'Smart Front Door','ACCESS','Hinged front door actuated by the servo. Opens ~90&deg; on command, holds, then closes smoothly.','Servo arm &rarr; door leaf',()=>{const d=Math.round(-doorCur/Math.PI*180);return d<5?'CLOSED · locked':'OPEN '+d+'\u00B0';});
+reg('buzzer',buzzerG,'Buzzer','ALERT','Piezo buzzer for security alerts. Fires a short beep pattern on motion detection.','GPIO &larr; ESP32',()=>(simNow<sim.buzzerUntil?'ACTIVE · ALERT':'IDLE'));
+reg('tempSG',tempSG,'Temperature Sensor (DHT22)','SENSOR','Measures indoor temperature and humidity. Streams readings to the ESP32; triggers the cooling loop at 35&deg;C.','Data &rarr; ESP32',()=>sim.temp.toFixed(1)+'\u00B0C · HUM 52%');
+reg('lightSG',lightSG,'Light Sensor (LDR)','SENSOR','Photocell on the side wall. Detects darkness so the ESP32 can switch room and entrance lights automatically.','Data &rarr; ESP32',()=>sim.nf>0.5?'DARK · 12 lux':'BRIGHT · 850 lux');
+reg('motionSG',motionSG,'PIR Motion Sensor','SENSOR','Passive-infrared detector watching the approach path. Triggers entrance light + buzzer alert.','Data &rarr; ESP32',()=>(simNow<(flowPulse['d_motion']||0)?'MOTION DETECTED':'WATCHING · clear'));
+reg('lightsG',lightsG,'Lighting Cluster','OUTPUT','Interior ceiling lights, porch lamps and garden bollards. Switched by ESP32 in night mode or on motion.','Power &larr; ESP32',()=>'ROOMS: '+(lightsOn?'ON':'OFF')+' · PORCH: '+((lightsOn||sim.entranceLight)?'ON':'OFF'));
+
+let selected=null,selHelper=null;
+const panel=document.getElementById('panel');
+function select(cid){
+  selected=cid;const c=COMP[cid];
+  document.getElementById('pType').textContent=c.type;
+  document.getElementById('pName').textContent=c.name;
+  document.getElementById('pDesc').textContent=c.desc;
+  document.getElementById('pLinks').innerHTML=c.links.map(l=>'<li>'+l+'</li>').join('');
+  document.getElementById('pStatus').textContent=c.status();
+  if(selHelper){scene.remove(selHelper);selHelper.geometry.dispose();}
+  selHelper=new THREE.BoxHelper(c.root,0x3fd6ff);scene.add(selHelper);
+  panel.classList.add('show');
+}
+function deselect(){selected=null;if(selHelper){scene.remove(selHelper);selHelper.geometry.dispose();selHelper=null;}panel.classList.remove('show');}
+document.getElementById('pClose').addEventListener('click',deselect);
+
+/* ---------- simulation state ---------- */
+const sim={mode:'NORMAL',temp:26,battery:76,solarActive:false,fanOn:false,relayOn:false,
+  nf:0,nightTarget:0,entranceLight:false,buzzerUntil:0,powerFlowView:false,heat:0};
+let lightsOn=false,prevLights=false,doorCur=0,doorTarget=0,fanSpeed=0,walkFade=0;
+let doorSeq=null,motionSeq=null,lcdOv=null,lastBeep=0;
+
+/* ---------- audio (soft beeps) ---------- */
+let actx=null;
+function ensureAudio(){if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}}
+function beep(){if(!actx)return;try{const o=actx.createOscillator(),g=actx.createGain();
+ o.type='square';o.frequency.value=880;
+ g.gain.setValueAtTime(0.0001,actx.currentTime);
+ g.gain.exponentialRampToValueAtTime(0.05,actx.currentTime+0.012);
+ g.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+0.13);
+ o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+0.14);}catch(e){}}
+
+/* ---------- toast ---------- */
+let toastTO=null;
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');
+ clearTimeout(toastTO);toastTO=setTimeout(()=>el.classList.remove('show'),2800);}
+
+/* ---------- mode logic ---------- */
+function endMotion(){motionSeq=null;walker.visible=false;sim.entranceLight=false;sim.buzzerUntil=0;}
+function setMode(m,silent){
+  if(doorSeq&&m!=='DOOR'){doorSeq=null;doorTarget=0;lcdOv=null;}
+  if(m!=='MOTION')endMotion();
+  sim.mode=m;
+  switch(m){
+    case 'NORMAL':
+      sim.nightTarget=0;sim.solarActive=false;sim.fanOn=false;sim.relayOn=false;
+      if(!silent)toast('Normal Mode · temp 24–28\u00B0C · fan off · lights off');
+      break;
+    case 'SOLAR':
+      sim.solarActive=true;
+      if(!silent)toast('Solar charging · Panel \u2192 Charge Controller \u2192 Battery');
+      break;
+    case 'HIGH_TEMP':
+      if(!silent)toast('Heat wave · DHT22 \u2192 ESP32 · fan spins up at 35\u00B0C');
+      break;
+    case 'NIGHT':
+      sim.nightTarget=1;pulse('d_light',2.6);
+      if(!silent)toast('Dusk · LDR \u2192 ESP32 · lights ON');
+      break;
+    case 'DAY':
+      sim.nightTarget=0;pulse('d_light',2.6);
+      if(!silent)toast('Daylight · lights OFF');
+      break;
+    case 'MOTION':
+      if(!motionSeq){motionSeq={t0:simNow,det:false};walkFade=0;walker.visible=true;
+        toast('PIR armed · watching approach path');}
+      break;
+  }
+  updateButtons();
+}
+function startDoor(){
+  if(doorSeq)return;
+  doorSeq={t0:simNow};
+  toast('ESP32 \u2192 Servo \u2192 door actuation');
+  pulse('pw_esp_servo',4.4);
+  updateButtons();
+}
+function resetSim(){
+  endMotion();doorSeq=null;doorTarget=0;lcdOv=null;sim.powerFlowView=false;
+  sim.solarActive=false;sim.fanOn=false;sim.relayOn=false;sim.nightTarget=0;
+  sim.battery=76;sim.temp=26;sim.buzzerUntil=0;sim.entranceLight=false;
+  setMode('NORMAL',true);
+  toast('Simulation reset · Normal Mode');
+}
+
+/* ---------- buttons ---------- */
+const btnNight=document.getElementById('btnNight');
+document.querySelectorAll('#controls button').forEach(b=>b.addEventListener('click',()=>{
+  ensureAudio();const a=b.dataset.act;
+  if(a==='normal')setMode('NORMAL');
+  else if(a==='solar')setMode('SOLAR');
+  else if(a==='temp')setMode('HIGH_TEMP');
+  else if(a==='night')setMode(sim.mode==='NIGHT'?'DAY':'NIGHT');
+  else if(a==='motion')setMode('MOTION');
+  else if(a==='door')startDoor();
+  else if(a==='flow'){sim.powerFlowView=!sim.powerFlowView;
+    toast(sim.powerFlowView?'Power & data flow visualization ON':'Flow visualization hidden');}
+  else if(a==='reset')resetSim();
+  updateButtons();
+}));
+function updateButtons(){
+  const act={normal:sim.mode==='NORMAL',solar:sim.mode==='SOLAR',temp:sim.mode==='HIGH_TEMP',
+    night:(sim.mode==='NIGHT'||sim.mode==='DAY'),motion:sim.mode==='MOTION',
+    door:!!doorSeq,flow:sim.powerFlowView};
+  document.querySelectorAll('#controls button').forEach(b=>b.classList.toggle('active',!!act[b.dataset.act]));
+  btnNight.textContent=sim.nightTarget>0.5?'Day Mode':'Night Mode';
+}
+
+/* ---------- LCD text resolution ---------- */
+function currentLCD(){
+  if(sim.powerFlowView)return['POWER FLOW ACTIVE','SYSTEM: NOMINAL'];
+  if(lcdOv&&simNow<lcdOv.until)return lcdOv.lines;
+  switch(sim.mode){
+    case 'SOLAR':return sim.battery>=99.5?['SOLAR CHARGING','BATTERY: FULL']:['SOLAR CHARGING','BATTERY: CHARGING'];
+    case 'HIGH_TEMP':return['TEMP: '+Math.round(sim.temp)+'\u00B0C','FAN: '+(sim.fanOn?'ON':'OFF')];
+    case 'NIGHT':return['NIGHT MODE','LIGHTS: ON'];
+    case 'DAY':return['DAY MODE','LIGHTS: OFF'];
+    case 'MOTION':return['MOTION DETECTED','ALERT ACTIVE'];
+    default:return['SMART QUILT HOME','TEMP: '+Math.round(sim.temp)+'\u00B0C'];
+  }
+}
+
+/* ---------- custom orbit controls ---------- */
+const ctrl={theta:0.62,phi:1.06,radius:31,tTheta:0.62,tPhi:1.06,tRadius:31,target:new THREE.Vector3(0,3.6,0.5),idle:true};
+const el=renderer.domElement,ptrs=new Map();let downInfo=null,pinchD=0;
+el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  downInfo={x:e.clientX,y:e.clientY,moved:false};ctrl.idle=false;ensureAudio();
+  if(ptrs.size===2){const a=[...ptrs.values()];pinchD=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);}});
+el.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const p=ptrs.get(e.pointerId);
+  if(ptrs.size===1){
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(downInfo&&Math.abs(e.clientX-downInfo.x)+Math.abs(e.clientY-downInfo.y)>5)downInfo.moved=true;
+    ctrl.tTheta-=dx*0.005;ctrl.tPhi=clamp(ctrl.tPhi-dy*0.005,0.25,1.45);
+  }else if(ptrs.size===2){p.x=e.clientX;p.y=e.clientY;
+    const a=[...ptrs.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+    if(pinchD>0)ctrl.tRadius=clamp(ctrl.tRadius*pinchD/d,10,60);pinchD=d;return;}
+  p.x=e.clientX;p.y=e.clientY;});
+function ptrUp(e){
+  if(ptrs.has(e.pointerId)){
+    if(downInfo&&!downInfo.moved&&ptrs.size===1)doPick(e.clientX,e.clientY);
+    ptrs.delete(e.pointerId);
+  }
+  if(ptrs.size===0)downInfo=null;
+}
+el.addEventListener('pointerup',ptrUp);el.addEventListener('pointercancel',ptrUp);
+el.addEventListener('wheel',e=>{e.preventDefault();ctrl.idle=false;
+  ctrl.tRadius=clamp(ctrl.tRadius*(1+e.deltaY*0.0012),10,60);},{passive:false});
+el.addEventListener('contextmenu',e=>e.preventDefault());
+
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function doPick(cx,cy){
+  ndc.set(cx/innerWidth*2-1,-(cy/innerHeight)*2+1);
+  ray.setFromCamera(ndc,camera);
+  const hits=ray.intersectObjects(pickables,false);
+  if(hits.length)select(hits[0].object.userData.cid);else deselect();
+}
+
+/* ---------- HUD refs ---------- */
+const hTemp=document.getElementById('hTemp'),hBat=document.getElementById('hBat'),
+      hFan=document.getElementById('hFan'),hRelay=document.getElementById('hRelay'),
+      hLight=document.getElementById('hLight'),hDoor=document.getElementById('hDoor'),
+      pStatus=document.getElementById('pStatus'),legend=document.getElementById('legend');
+let hudT=0;
+
+/* ---------- resize ---------- */
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);});
+
+/* ---------- main loop ---------- */
+const clock=new THREE.Clock();
+const V3=new THREE.Vector3();
+setMode('NORMAL',true);
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05),t=clock.elapsedTime;
+  simNow=t;
+
+  /* camera */
+  if(ctrl.idle)ctrl.tTheta+=dt*0.045;
+  ctrl.theta+=(ctrl.tTheta-ctrl.theta)*0.12;
+  ctrl.phi+=(ctrl.tPhi-ctrl.phi)*0.12;
+  ctrl.radius+=(ctrl.tRadius-ctrl.radius)*0.12;
+  camera.position.set(
+    ctrl.target.x+ctrl.radius*Math.sin(ctrl.phi)*Math.sin(ctrl.theta),
+    ctrl.target.y+ctrl.radius*Math.cos(ctrl.phi),
+    ctrl.target.z+ctrl.radius*Math.sin(ctrl.phi)*Math.cos(ctrl.theta));
+  camera.lookAt(ctrl.target);
+
+  /* temperature model */
+  if(sim.mode==='HIGH_TEMP'){
+    sim.temp+=(38.6-sim.temp)*(1-Math.exp(-dt*0.5));
+    if(sim.temp<37.6)pulse('d_temp',0.5);
+    if(!sim.fanOn&&sim.temp>=35){
+      sim.fanOn=true;sim.relayOn=true;
+      pulse('pw_esp_relay',2.6);pulse('pw_relay_fan',2.6);
+      toast('35\u00B0C reached · ESP32 \u2192 Relay ON \u2192 Cooling Fan ON');
+    }
+    if(sim.fanOn){pulse('pw_esp_relay',0.4);pulse('pw_relay_fan',0.4);}
+  }else{
+    const base=26+2*Math.sin(t*0.22);
+    sim.temp+=(base-sim.temp)*(1-Math.exp(-dt*0.35));
+    if(sim.fanOn){sim.fanOn=false;sim.relayOn=false;}
+  }
+  sim.heat+=((sim.mode==='HIGH_TEMP'?1:0)-sim.heat)*dt*2;
+
+  /* battery model */
+  if(sim.mode==='SOLAR'){pulse('pw_solar_batt',0.4);pulse('pw_batt_esp',0.4);}
+  if(sim.solarActive&&sim.battery<100)sim.battery=Math.min(100,sim.battery+dt*3.2);
+  else if(!sim.solarActive&&sim.battery>76)sim.battery=Math.max(76,sim.battery-dt*0.4);
+
+  /* day-night model */
+  sim.nf+=(sim.nightTarget-sim.nf)*dt*1.1;
+  lightsOn=sim.mode==='NIGHT'&&sim.nf>0.45;
+  if(lightsOn&&!prevLights){pulse('pw_esp_lights',2.6);pulse('pw_esp_porch',2.6);}
+  prevLights=lightsOn;
+
+  /* door sequence: open 1.2s · hold 1.6s · close 1.2s */
+  if(doorSeq){
+    const e=t-doorSeq.t0;
+    pulse('pw_esp_servo',0.3);
+    if(e<1.2){doorTarget=-1.75*ease(e/1.2);lcdOv={lines:['SMART DOOR','DOOR: OPENING'],until:t+0.4};}
+    else if(e<2.8){doorTarget=-1.75;lcdOv={lines:['SMART DOOR','DOOR: OPEN'],until:t+0.4};}
+    else if(e<4.0){doorTarget=-1.75*(1-ease((e-2.8)/1.2));lcdOv={lines:['SMART DOOR','DOOR: CLOSING'],until:t+0.4};}
+    else{doorSeq=null;doorTarget=0;lcdOv=null;updateButtons();}
+  }
+  doorCur+=(doorTarget-doorCur)*Math.min(1,dt*6);
+  doorG.rotation.y=doorCur;
+  servoArm.rotation.z=doorCur*0.55;
+
+  /* motion sequence */
+  if(motionSeq){
+    const e=t-motionSeq.t0;
+    let s=0,walking=false;
+    if(e<2.6){s=e/2.6;walking=true;}
+    else if(e<5.6){s=1;}
+    else if(e<8.2){s=1-(e-5.6)/2.6;walking=true;}
+    else{
+      endMotion();
+      if(sim.mode==='MOTION'){sim.mode='NORMAL';updateButtons();}
+    }
+    if(motionSeq){
+      walker.visible=true;
+      const pos=walkerPos(clamp(s,0,1));
+      const prev=walker.userData.prev||pos.clone();
+      V3.subVectors(pos,prev);
+      if(walking&&V3.lengthSq()>1e-8){
+        const yaw=Math.atan2(V3.x,V3.z);
+        let d=yaw-walker.rotation.y;
+        while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
+        walker.rotation.y+=d*Math.min(1,dt*8);
+      }else if(!walking){
+        const dx=0-pos.x,dz=4.4-pos.z;
+        const yaw=Math.atan2(dx,dz);
+        let d=yaw-walker.rotation.y;
+        while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
+        walker.rotation.y+=d*Math.min(1,dt*4);
+      }
+      walker.userData.prev=pos.clone();
+      walker.position.set(pos.x,pos.y+0.04*Math.abs(Math.sin(t*9)),pos.z);
+      walkFade+=(1-walkFade)*Math.min(1,dt*4);
+      walkMat.opacity=walkFade;
+      const sw=walking?Math.sin(t*9):0;
+      wPivL.rotation.x=sw*0.55;wPivR.rotation.x=-sw*0.55;
+      wPivAL.rotation.x=-sw*0.4;wPivAR.rotation.x=sw*0.4;
+      if(!motionSeq.det&&e>=2.5){
+        motionSeq.det=true;
+        pulse('d_motion',2.4);
+        sim.entranceLight=true;sim.buzzerUntil=t+2.6;
+        lcdOv={lines:['MOTION DETECTED','ALERT ACTIVE'],until:t+6.5};
+        toast('PIR trigger · ESP32 \u2192 entrance light + buzzer');
+        pulse('pw_esp_porch',2.4);
+      }
+    }
+  }
+
+  /* buzzer */
+  const buzOn=t<sim.buzzerUntil;
+  if(buzOn&&t-lastBeep>0.42){lastBeep=t;beep();}
+  rings.forEach((r,i)=>{
+    r.visible=buzOn;
+    if(buzOn){const ph=(t*1.1+i/3)%1;r.scale.setScalar(0.6+ph*3.4);
+      ringMats[i].opacity=(1-ph)*0.8;}
+  });
+  buzzerMem.scale.setScalar(buzOn?1+0.12*Math.sin(t*42):1);
+
+  /* flow visualization */
+  let anyFlow=false;
+  flowPaths.forEach(f=>{
+    f.active=sim.powerFlowView||(flowPulse[f.id]||0)>t;
+    f.alpha+=((f.active?1:0)-f.alpha)*Math.min(1,dt*6);
+    if(f.alpha>0.02)anyFlow=true;
+    f.pMat.opacity=f.alpha*0.95;f.lineMat.opacity=f.alpha*0.3;
+    f.pts.visible=f.alpha>0.02;
+    if(f.pts.visible){
+      const pos=f.pts.geometry.attributes.position;
+      for(let i=0;i<f.n;i++){
+        const u=(t*f.speed+i/f.n)%1;
+        f.curve.getPoint(u,V3);pos.setXYZ(i,V3.x,V3.y,V3.z);
+      }
+      pos.needsUpdate=true;
+    }
+  });
+  legend.classList.toggle('show',anyFlow);
+
+  /* environment lighting */
+  sun.intensity=1.15-(1.09*sim.nf);
+  hemi.intensity=0.85-(0.73*sim.nf);
+  amb.intensity=0.25-(0.19*sim.nf);
+  scene.background.copy(DAY_BG).lerp(NIGHT_BG,sim.nf);
+  const porchOn=lightsOn||sim.entranceLight;
+  MAT.bulb.emissiveIntensity+=((porchOn?1.7:0)-MAT.bulb.emissiveIntensity)*Math.min(1,dt*4);
+  MAT.glass.emissiveIntensity+=((lightsOn?0.45:0)-MAT.glass.emissiveIntensity)*Math.min(1,dt*4);
+  intLightL.intensity+=((lightsOn?1.5:0)-intLightL.intensity)*Math.min(1,dt*4);
+  intLightR.intensity=intLightL.intensity;
+  porchLight.intensity+=((porchOn?1.0:0)-porchLight.intensity)*Math.min(1,dt*4);
+  gardenLight.intensity+=((lightsOn?0.7:0)-gardenLight.intensity)*Math.min(1,dt*4);
+
+  /* solar visuals */
+  beamMat.opacity+=((sim.solarActive?0.14:0)-beamMat.opacity)*Math.min(1,dt*3);
+  sunSpriteMat.opacity+=((sim.solarActive?0.9:0)-sunSpriteMat.opacity)*Math.min(1,dt*3);
+  battLed.material.emissiveIntensity=sim.solarActive?0.6+0.4*Math.sin(t*6):0.15;
+  espLed.material.emissiveIntensity=0.4+0.4*Math.sin(t*3);
+  relayLed.material.emissiveIntensity=sim.relayOn?1.3:0.1;
+  relayFlag.rotation.x+=((sim.relayOn?0.8:-0.8)-relayFlag.rotation.x)*Math.min(1,dt*10);
+  const sensorLed=(id)=>((flowPulse[id]||0)>t?1.3:0.12);
+  tempLed.material.emissiveIntensity=sensorLed('d_temp');
+  lightLed.material.emissiveIntensity=sensorLed('d_light');
+  motionLed.material.emissiveIntensity=sensorLed('d_motion');
+
+  /* fan */
+  fanSpeed+=((sim.fanOn?1:0)-fanSpeed)*Math.min(1,dt*2.5);
+  fanBlades.rotation.z-=dt*20*fanSpeed;
+
+  /* heat shimmer */
+  heatMat.opacity=sim.heat*0.5;
+  if(sim.heat>0.02){
+    const p=heatGeo.attributes.position;
+    for(let i=0;i<HEAT_N;i++){
+      let y=p.getY(i)+heatSpd[i]*dt;
+      if(y>5.8)y=2.0;
+      p.setY(i,y);p.setX(i,p.getX(i)+Math.sin(t*3+i)*dt*0.12);
+    }
+    p.needsUpdate=true;
+  }
+
+  /* LCD */
+  const L=currentLCD();setLCD(L[0],L[1]);
+
+  /* HUD + live info */
+  if(t-hudT>0.15){
+    hudT=t;
+    hTemp.textContent=Math.round(sim.temp)+'\u00B0C';
+    hBat.textContent=Math.round(sim.battery)+'%'+(sim.solarActive?' \u2191':'');
+    hBat.classList.toggle('on',sim.solarActive);
+    hFan.textContent=sim.fanOn?'ON':'OFF';hFan.classList.toggle('on',sim.fanOn);
+    hRelay.textContent=sim.relayOn?'ON':'OFF';hRelay.classList.toggle('on',sim.relayOn);
+    hLight.textContent=(lightsOn||sim.entranceLight)?'ON':'OFF';
+    hLight.classList.toggle('on',lightsOn||sim.entranceLight);
+    hDoor.textContent=-doorCur>0.09?'OPEN':'CLOSED';hDoor.classList.toggle('on',-doorCur>0.09);
+    if(selected)pStatus.textContent=COMP[selected].status();
+  }
+
+  if(selHelper)selHelper.update();
+  renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
